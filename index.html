@@ -4,155 +4,158 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#e6ddcf">
-  <meta name="description" content="Żartobliwa karta punktów za podpierdalanie w pracy. Jedna osoba na tej przeglądarce, porównanie z biurem przez kod wyniku.">
-  <meta property="og:title" content="Podpierdalnik">
-  <meta property="og:description" content="Żartobliwa karta punktów za podpierdalanie w pracy.">
+  <meta name="theme-color" content="#e30613">
+  <meta name="description" content="Żegnay — karta punktów. Liczysz indywidualnie albo w zespole.">
+  <meta property="og:title" content="Żegnay">
+  <meta property="og:description" content="Karta punktów. Indywidualnie albo w zespole.">
   <meta property="og:type" content="website">
-  <title>Podpierdalnik</title>
+  <title>Żegnay</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="sheet" id="sheet">
-    <header class="hero">
-      <div class="top">
-        <div>
-          <p class="kicker">Dokument wewnętrzny · nie dla HR</p>
-          <h1>Podpierdalnik</h1>
-        </div>
-        <div class="panicwrap">
-          <button type="button" class="panic" id="panic" title="Ukrywa kartę pod notatkami. Wrócisz klawiszem Escape.">Szef idzie</button>
-          <span class="panic-hint">Esc wraca</span>
-        </div>
+  <div class="app" id="app">
+    <section id="screen-start">
+      <header class="bar bar-tall">
+        <p class="brand">Żegnay</p>
+        <p class="brand-sub">Zbieraj punkty za podpierdalanie w pracy.</p>
+      </header>
+      <div class="pad">
+        <h1>Jak liczysz?</h1>
+        <button type="button" class="choice" id="go-solo">
+          <strong>Licz punkty indywidualnie</strong>
+          <span id="solo-hint">Imię i wynik zostają w tej przeglądarce.</span>
+        </button>
+        <button type="button" class="choice" id="go-team">
+          <strong>Licz punkty w zespole</strong>
+          <span>Wspólna tablica zespołów, ludzi i punktów.</span>
+        </button>
+        <p class="fine">Żart, nie program dla HR. Kategorie są z grafiki z <a href="https://paczaizm.pl" rel="noreferrer">paczaizm.pl</a>.</p>
       </div>
-      <p class="lead">Zbieraj punkty za podpierdalanie w pracy. Karta jest jedna i zostaje w tej przeglądarce. Z biurem porównasz się kodem wyniku.</p>
+    </section>
 
-      <div class="identity">
-        <label for="name">
+    <section id="screen-solo-name" hidden>
+      <header class="bar">
+        <button type="button" class="bar-btn" id="back-solo-name">Start</button>
+        <p class="brand brand-sm">Żegnay</p>
+        <span></span>
+      </header>
+      <form class="pad" id="solo-form">
+        <h1>Twoje imię</h1>
+        <p class="lead">Karta zostanie w tej przeglądarce.</p>
+        <label class="field" for="solo-name">
           <span class="kicker">Imię na karcie</span>
-          <input class="name" id="name" type="text" maxlength="40" autocomplete="nickname" placeholder="np. Ania z księgowości">
+          <input id="solo-name" type="text" maxlength="40" autocomplete="nickname" placeholder="np. Ania">
         </label>
-        <p class="meta" id="cardMeta"></p>
-      </div>
+        <p class="error" id="solo-error" role="alert"></p>
+        <button class="btn" type="submit">Zapisz na karcie</button>
+      </form>
+    </section>
 
-      <div class="scoreboard">
-        <div>
-          <p class="scoreline">
-            <span class="score" id="total">0</span>
-            <span class="score-caption">punktów<br>łącznie</span>
-          </p>
-        </div>
-        <div class="rank">
-          <p class="stamp" id="stamp"></p>
-          <p class="blurb" id="blurb"></p>
-        </div>
-      </div>
-
-      <div class="meter" id="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Postęp do następnej rangi">
-        <span id="meterBar"></span>
-      </div>
-      <p class="meter-text" id="meterText"></p>
-
-      <ul class="stats">
-        <li><strong id="weekStat">0</strong> pkt w tym tygodniu</li>
-        <li><strong id="countStat">0 wpisów</strong></li>
-        <li><strong id="recordStat">—</strong> rekord</li>
-      </ul>
-    </header>
-
-    <div class="layout">
-      <section>
-        <form id="logForm">
-          <h2>Dopisz wyczyn</h2>
-          <p class="hint">Jedno zdarzenie, jedna pozycja z tabeli. Bonusy można dokładać.</p>
-
-          <div class="action-head" aria-hidden="true">
-            <span>pkt</span>
-            <span>wyczyn</span>
-          </div>
-          <div id="actions" class="actions" role="radiogroup" aria-label="Wyczyn"></div>
-
-          <div id="detail" class="detail"></div>
-
-          <p class="kicker">Bonusy</p>
-          <div class="bonuses" role="group" aria-label="Bonusy">
-            <button type="button" class="chip" data-bonus="friend" aria-pressed="false" title="Podpierdolenie najlepszego kumpla. Dodatkowo 10 pkt.">
-              <span class="stars" aria-hidden="true">*</span>
-              <span>Najlepszy kumpel</span>
-              <span class="chip-pts">+10</span>
-            </button>
-            <button type="button" class="chip" data-bonus="before" aria-pressed="false" title="Podpierdolenie, zanim czyn zostanie dokonany. Dodatkowo 20 pkt.">
-              <span class="stars" aria-hidden="true">**</span>
-              <span>Zanim się stało</span>
-              <span class="chip-pts">+20</span>
-            </button>
-            <button type="button" class="chip" data-bonus="vodka" aria-pressed="false" title="Dzień wcześniej piło się z podpierdalanym jego wódkę, w jego domu. Dodatkowo 25 pkt.">
-              <span class="stars" aria-hidden="true">***</span>
-              <span>Wczoraj jego wódka</span>
-              <span class="chip-pts">+25</span>
-            </button>
-          </div>
-
-          <label class="field" for="note">
-            <span class="kicker">Notatka dla siebie</span>
-            <input id="note" type="text" maxlength="80" autocomplete="off" placeholder="np. ekspres, trzecie piętro">
+    <section id="screen-teams" hidden>
+      <header class="bar">
+        <button type="button" class="bar-btn" id="back-teams">Start</button>
+        <p class="brand brand-sm">Żegnay</p>
+        <span></span>
+      </header>
+      <div class="pad">
+        <h1>Zespoły</h1>
+        <p class="lead">Nazwy się nie powtarzają. W środku widać ludzi i ich punkty.</p>
+        <form id="team-form" class="create">
+          <label class="field" for="team-name">
+            <span class="kicker">Nowy zespół</span>
+            <input id="team-name" type="text" maxlength="40" autocomplete="off" placeholder="np. Open space B">
           </label>
-
-          <div class="commitbar">
-            <p id="status" class="status" aria-live="polite"></p>
-            <div class="commitrow">
-              <p id="preview" class="preview">—</p>
-              <button type="submit" class="btn" id="commit" disabled>Zalicz na kartę</button>
-            </div>
-          </div>
-
-          <details class="rules">
-            <summary>Cała tabela z grafiki</summary>
-            <div id="rules"></div>
-          </details>
+          <p class="error" id="team-error" role="alert"></p>
+          <button class="btn" type="submit" id="team-create">Utwórz zespół</button>
         </form>
-      </section>
+        <p class="status" id="team-status" aria-live="polite"></p>
+        <div id="team-list"></div>
+      </div>
+    </section>
 
-      <section class="dossier">
+    <section id="screen-join" hidden>
+      <header class="bar">
+        <button type="button" class="bar-btn" id="back-join">Zespoły</button>
+        <p class="brand brand-sm">Żegnay</p>
+        <span></span>
+      </header>
+      <div class="pad">
+        <h1 id="join-title">Zespół</h1>
+        <div id="join-members"></div>
+        <form id="join-form">
+          <label class="field" for="join-name">
+            <span class="kicker">Twoje imię w zespole</span>
+            <input id="join-name" type="text" maxlength="40" autocomplete="nickname" placeholder="np. Ania">
+          </label>
+          <p class="error" id="join-error" role="alert"></p>
+          <button class="btn" type="submit">Dołącz i licz</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="screen-card" hidden>
+      <header class="bar">
+        <button type="button" class="bar-btn" id="back-card">Wstecz</button>
+        <p class="brand brand-sm">Żegnay</p>
+        <button type="button" class="bar-btn" id="panic" title="Ukrywa kartę. Wrócisz klawiszem Escape.">Szef idzie</button>
+      </header>
+      <div class="balance">
+        <p class="hello" id="hello"></p>
+        <p class="context" id="context"></p>
+        <button type="button" class="textbtn" id="rename" hidden>Zmień imię</button>
+        <p class="scoreline">
+          <span class="score" id="total">0</span>
+          <span class="score-caption">pkt</span>
+        </p>
+        <p class="stamp" id="stamp"></p>
+        <p class="blurb" id="blurb"></p>
+        <div class="meter" id="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Postęp do następnej rangi">
+          <span id="meterBar"></span>
+        </div>
+        <p class="meter-text" id="meterText"></p>
+        <ul class="stats">
+          <li><strong id="weekStat">0</strong> w tym tygodniu</li>
+          <li><strong id="countStat">0 wpisów</strong></li>
+          <li><strong id="recordStat">—</strong> rekord</li>
+        </ul>
+        <div id="mates" hidden></div>
+      </div>
+
+      <form id="log-form" class="pad pad-form">
+        <h2>Dopisz wyczyn</h2>
+        <div id="actions" class="actions" role="radiogroup" aria-label="Wyczyn"></div>
+        <h2 class="later">Bonusy</h2>
+        <div class="bonuses" role="group" aria-label="Bonusy">
+          <button type="button" class="chip" data-bonus="friend" aria-pressed="false"></button>
+          <button type="button" class="chip" data-bonus="before" aria-pressed="false"></button>
+          <button type="button" class="chip" data-bonus="vodka" aria-pressed="false"></button>
+        </div>
+        <label class="field" for="note">
+          <span class="kicker">Notatka dla siebie</span>
+          <input id="note" type="text" maxlength="80" autocomplete="off" placeholder="opcjonalnie">
+        </label>
+        <div class="dock">
+          <p id="status" class="status" aria-live="polite"></p>
+          <div class="dock-row">
+            <p id="preview" class="preview">—</p>
+            <button type="submit" class="btn inline" id="commit" disabled>Zalicz</button>
+          </div>
+        </div>
+      </form>
+
+      <div class="pad history-block">
         <div class="rowhead">
           <h2>Historia</h2>
           <button type="button" class="textbtn" id="clear" disabled>Wyczyść kartę</button>
         </div>
-        <p class="empty" id="emptyHistory">Czysta karta. Open space jeszcze nic nie słyszał.</p>
-        <div id="history" class="history-list"></div>
-
-        <div class="office">
-          <h2>Biuro</h2>
-          <p class="hint">Wymieńcie się wiadomością. Wynik kolegi zostaje taki, jaki był w chwili kopiowania.</p>
-          <div class="inset">
-            <p class="kicker">Twoja wiadomość</p>
-            <p id="sharePreview" class="share"></p>
-            <button type="button" class="btn ghost" id="copy">Kopiuj wiadomość</button>
-          </div>
-          <form id="officeForm" class="office-form">
-            <label class="field" for="colleagueCode">
-              <span class="kicker">Wklej kod kolegi</span>
-              <span class="addrow">
-                <input id="colleagueCode" type="text" autocomplete="off" spellcheck="false" placeholder="PD1|Marek|80|3 albo cała wiadomość">
-                <button class="btn" type="submit">Dodaj</button>
-              </span>
-            </label>
-          </form>
-          <div id="board" class="board"></div>
-          <p class="hint" id="solo"></p>
-        </div>
-      </section>
-    </div>
-
-    <footer class="foot">
-      <p>Żart biurowy, nie system dla HR. Kategorie pochodzą z klasycznej grafiki z <a href="https://paczaizm.pl" rel="noreferrer">paczaizm.pl</a>.</p>
-      <p>Karta mieszka w tej przeglądarce. Wspólna tablica na żywo dla całego biura da się dosztukować później: ten sam front i mały backend z kodem pokoju.</p>
-    </footer>
-    <noscript><p>Podpierdalnik potrzebuje JavaScriptu. Chociaż do liczenia punktów.</p></noscript>
+        <p class="empty" id="empty-history">Czysta karta.</p>
+        <div id="history"></div>
+      </div>
+    </section>
   </div>
 
   <div class="cover" id="cover" hidden>
@@ -164,7 +167,7 @@
     </div>
     <article class="doc">
       <h1>Notatki ze spotkania</h1>
-      <p class="docmeta">Data: <span id="coverDate"></span></p>
+      <p class="docmeta">Data: <span id="cover-date"></span></p>
       <h2>Porządek</h2>
       <ol>
         <li>Status zadań z zeszłego tygodnia</li>
@@ -182,6 +185,7 @@
     </article>
   </div>
 
+  <script src="catalog.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

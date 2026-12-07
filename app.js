@@ -1,30 +1,7 @@
-const KEY = "podpierdalnik-v1";
-
-const ACTIONS = [
-  { id: "accident", points: 1, title: "Przypadkowe", text: "Przypadkowe nieumyślne podpierdolenie." },
-  { id: "almost", points: 5, title: "Niby nieumyślne", text: "Niby nieumyślne podpierdolenie." },
-  { id: "private", points: 10, title: "W cztery oczy", text: "Zwykła podpierdolka w cztery oczy z przełożonym bez świadków." },
-  { id: "self", points: 20, title: "Donos na siebie", text: "Anonimowy donos na samego siebie, mimo, iż nie jest się winnym, byle zaistnieć." },
-  { id: "witnesses", points: 30, title: "Przy świadkach", text: "Podpierdolenie w obecności świadków." },
-  { id: "selfPrivate", points: 40, title: "Samopodpierdolka cicho", text: "Samopodpierdolka w cztery oczy z przełożonym." },
-  { id: "selfPublic", points: 50, title: "Samopodpierdolka przy świadkach", text: "Samopodpierdolka przy świadkach." },
-  { id: "accusedPrivate", points: 60, title: "Do szefa, przy delikwencie", text: "Podpierdolenie do przełożonego w obecności podpierdalanego bez innych świadków." },
-  { id: "accusedPublic", points: 70, title: "Przy delikwencie i świadkach", text: "Podpierdolenie w obecności podpierdalanego przy większej ilości świadków." },
-  { id: "innocent", points: 80, title: "Niewinny, a jednak", text: "Podpierdolenie w obecności podpierdalanego, pomimo, iż ten nie jest winny." },
-  { id: "youDidIt", points: 90, title: "A to byłeś ty", text: "Podpierdolenie w obecności podpierdalanego, pomimo, iż ten nie jest winny, a czynu tego dokonał sam podpierdalający." },
-  {
-    id: "masterpiece",
-    points: 100,
-    title: "Arcydzieło",
-    text: "Podpierdalanie w obecności podpierdalanego, pomimo, iż ten nie jest niewinny, a czynu tego dokonał sam podpierdalający na spółkę z przełożonym, do którego się podpierdala, i wmówienie podpierdalanemu jego winy.",
-  },
-];
-
-const BONUSES = [
-  { id: "friend", points: 10, stars: "*", title: "Najlepszy kumpel", text: "Podpierdolenie najlepszego kumpla." },
-  { id: "before", points: 20, stars: "**", title: "Zanim się stało", text: "Podpierdolenie, zanim czyn zostanie dokonany." },
-  { id: "vodka", points: 25, stars: "***", title: "Wczoraj jego wódka", text: "Dzień wcześniej piło się z podpierdalanym jego wódkę, w jego domu." },
-];
+const catalog = window.ZEGNAY_CATALOG;
+const KEY = "zegnay-v1";
+const OLD_KEY = "podpierdalnik-v1";
+const SCREENS = ["start", "solo-name", "teams", "join", "card"];
 
 const RANKS = [
   { min: 0, title: "Biała owca", blurb: "Karta czysta. Aż podejrzanie." },
@@ -38,19 +15,39 @@ const RANKS = [
 ];
 
 const state = {
-  name: "",
-  createdAt: Date.now(),
-  entries: [],
-  colleagues: [],
+  screen: "start",
+  mode: null,
+  solo: { name: "", createdAt: Date.now(), entries: [] },
+  memberships: {},
+  teams: [],
+  teamId: null,
+  memberId: null,
+  team: null,
   selected: null,
   bonuses: { friend: false, before: false, vodka: false },
   confirmReset: false,
+  saving: false,
 };
 
-const sheet = document.getElementById("sheet");
+const appEl = document.getElementById("app");
 const cover = document.getElementById("cover");
-const nameInput = document.getElementById("name");
-const cardMeta = document.getElementById("cardMeta");
+const soloHint = document.getElementById("solo-hint");
+const soloForm = document.getElementById("solo-form");
+const soloNameInput = document.getElementById("solo-name");
+const soloError = document.getElementById("solo-error");
+const teamForm = document.getElementById("team-form");
+const teamNameInput = document.getElementById("team-name");
+const teamError = document.getElementById("team-error");
+const teamCreate = document.getElementById("team-create");
+const teamStatus = document.getElementById("team-status");
+const teamList = document.getElementById("team-list");
+const joinTitle = document.getElementById("join-title");
+const joinMembers = document.getElementById("join-members");
+const joinForm = document.getElementById("join-form");
+const joinNameInput = document.getElementById("join-name");
+const joinError = document.getElementById("join-error");
+const helloEl = document.getElementById("hello");
+const contextEl = document.getElementById("context");
 const totalEl = document.getElementById("total");
 const stampEl = document.getElementById("stamp");
 const blurbEl = document.getElementById("blurb");
@@ -60,29 +57,24 @@ const meterText = document.getElementById("meterText");
 const weekStat = document.getElementById("weekStat");
 const countStat = document.getElementById("countStat");
 const recordStat = document.getElementById("recordStat");
+const matesEl = document.getElementById("mates");
 const actionsEl = document.getElementById("actions");
-const detailEl = document.getElementById("detail");
 const noteInput = document.getElementById("note");
 const statusEl = document.getElementById("status");
 const previewEl = document.getElementById("preview");
 const commitBtn = document.getElementById("commit");
-const logForm = document.getElementById("logForm");
-const rulesEl = document.getElementById("rules");
+const logForm = document.getElementById("log-form");
 const historyEl = document.getElementById("history");
-const emptyHistory = document.getElementById("emptyHistory");
+const emptyHistory = document.getElementById("empty-history");
 const clearBtn = document.getElementById("clear");
-const sharePreview = document.getElementById("sharePreview");
-const copyBtn = document.getElementById("copy");
-const officeForm = document.getElementById("officeForm");
-const colleagueCode = document.getElementById("colleagueCode");
-const boardEl = document.getElementById("board");
-const soloEl = document.getElementById("solo");
 const panicBtn = document.getElementById("panic");
 const resumeBtn = document.getElementById("resume");
-const coverDate = document.getElementById("coverDate");
+const coverDate = document.getElementById("cover-date");
+const backCard = document.getElementById("back-card");
 
 let statusTimer = 0;
 let resetTimer = 0;
+let pollTimer = 0;
 
 function uid() {
   if (window.crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
@@ -90,7 +82,7 @@ function uid() {
 }
 
 function fmt(n) {
-  return n.toLocaleString("pl-PL");
+  return Number(n || 0).toLocaleString("pl-PL");
 }
 
 function plural(n, one, few, many) {
@@ -101,17 +93,12 @@ function plural(n, one, few, many) {
   return many;
 }
 
-function displayName() {
-  const name = state.name.replace(/\s+/g, " ").trim();
-  return name || "Anonim";
-}
-
-function sameName(a, b) {
-  return a.toLocaleLowerCase("pl") === b.toLocaleLowerCase("pl");
-}
-
-function total() {
-  return state.entries.reduce((sum, entry) => sum + entry.points, 0);
+function rankState(points) {
+  let current = RANKS[0];
+  for (const rank of RANKS) if (points >= rank.min) current = rank;
+  const next = RANKS.find((rank) => rank.min > points) || null;
+  const progress = next ? (points - current.min) / (next.min - current.min) : 1;
+  return { current, next, progress };
 }
 
 function startOfWeek(now) {
@@ -122,54 +109,8 @@ function startOfWeek(now) {
   return date.getTime();
 }
 
-function weekPoints() {
-  const start = startOfWeek(Date.now());
-  return state.entries.reduce((sum, entry) => (entry.at >= start ? sum + entry.points : sum), 0);
-}
-
-function record() {
-  return state.entries.reduce((max, entry) => Math.max(max, entry.points), 0);
-}
-
-function quoted() {
-  const action = ACTIONS.find((item) => item.id === state.selected);
-  if (!action) return 0;
-  return BONUSES.reduce((sum, bonus) => sum + (state.bonuses[bonus.id] ? bonus.points : 0), action.points);
-}
-
-function rankState(points) {
-  let current = RANKS[0];
-  for (const rank of RANKS) {
-    if (points >= rank.min) current = rank;
-  }
-  const next = RANKS.find((rank) => rank.min > points) || null;
-  let progress = 1;
-  if (next) {
-    const span = next.min - current.min;
-    progress = span === 0 ? 1 : (points - current.min) / span;
-  }
-  return { current, next, progress };
-}
-
-function makeCode() {
-  return `PD1|${displayName()}|${total()}|${state.entries.length}`;
-}
-
-function parseCode(raw) {
-  const match = String(raw).match(/PD1\|([^|\n]{1,40})\|(\d{1,7})\|(\d{1,6})/);
-  if (!match) return null;
-  const name = match[1].replace(/\s+/g, " ").trim();
-  if (!name) return null;
-  return {
-    name: name.slice(0, 40),
-    points: Number(match[2]),
-    entries: Number(match[3]),
-  };
-}
-
-function dayKey(ts) {
-  const date = new Date(ts);
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+function clock(ts) {
+  return new Date(ts).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
 }
 
 function dayLabel(ts) {
@@ -182,108 +123,348 @@ function dayLabel(ts) {
   return date.toLocaleDateString("pl-PL", { day: "numeric", month: "long" });
 }
 
-function clock(ts) {
-  return new Date(ts).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
+function currentMember() {
+  if (!state.team) return null;
+  return state.team.members.find((member) => member.id === state.memberId) || null;
 }
 
-function cardNumber() {
-  return String((state.createdAt % 90000) + 10000);
+function currentEntries() {
+  if (state.mode === "team") return currentMember()?.entries || [];
+  return state.solo.entries;
 }
 
-function createdLabel() {
-  return new Date(state.createdAt).toLocaleDateString("pl-PL", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+function totalPoints() {
+  return currentEntries().reduce((sum, entry) => sum + entry.points, 0);
+}
+
+function quoted() {
+  const ids = catalog.BONUSES.filter((bonus) => state.bonuses[bonus.id]).map((bonus) => bonus.id);
+  return catalog.quote(state.selected, ids);
 }
 
 function status(text) {
-  statusEl.textContent = text;
+  statusEl.textContent = text || "";
   window.clearTimeout(statusTimer);
+  if (!text) return;
   statusTimer = window.setTimeout(() => {
     statusEl.textContent = "";
   }, 4200);
 }
 
-function sanitizeEntry(entry) {
-  if (!entry || typeof entry !== "object") return null;
-  const action = ACTIONS.find((item) => item.id === entry.actionId);
-  if (!action) return null;
-  const seen = new Set();
-  const bonuses = [];
-  const rawBonuses = Array.isArray(entry.bonuses) ? entry.bonuses : [];
-  for (const id of rawBonuses) {
-    if (seen.has(id) || !BONUSES.some((bonus) => bonus.id === id)) continue;
-    seen.add(id);
-    bonuses.push(id);
-  }
-  const points = bonuses.reduce((sum, id) => sum + BONUSES.find((bonus) => bonus.id === id).points, action.points);
-  return {
-    id: typeof entry.id === "string" && entry.id ? entry.id : uid(),
-    actionId: action.id,
-    bonuses,
-    points,
-    note: String(entry.note || "").replace(/\s+/g, " ").trim().slice(0, 80),
-    at: Number.isFinite(Number(entry.at)) ? Number(entry.at) : Date.now(),
-  };
+function persist() {
+  localStorage.setItem(KEY, JSON.stringify({
+    solo: state.solo,
+    memberships: state.memberships,
+  }));
 }
 
-function sanitizeColleague(colleague) {
-  if (!colleague || typeof colleague !== "object") return null;
-  const name = String(colleague.name || "").replace(/\|/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
-  const points = Number(colleague.points);
-  const entries = Number(colleague.entries);
-  if (!name || !Number.isFinite(points) || points < 0 || points > 1000000) return null;
+function sanitizeEntry(entry) {
+  const quotedEntry = catalog.quote(entry && entry.actionId, entry && entry.bonuses);
+  if (!quotedEntry) return null;
   return {
-    name,
-    points: Math.round(points),
-    entries: Number.isFinite(entries) && entries >= 0 ? Math.min(Math.round(entries), 100000) : 0,
-    at: Number.isFinite(Number(colleague.at)) ? Number(colleague.at) : Date.now(),
+    id: typeof entry.id === "string" && entry.id ? entry.id : uid(),
+    actionId: quotedEntry.actionId,
+    bonuses: quotedEntry.bonuses,
+    points: quotedEntry.points,
+    note: String(entry.note || "").replace(/\s+/g, " ").trim().slice(0, 80),
+    at: Number.isFinite(Number(entry.at)) ? Number(entry.at) : Date.now(),
   };
 }
 
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return;
-    const data = JSON.parse(raw);
-    if (!data || typeof data !== "object") return;
-    if (typeof data.name === "string") state.name = data.name.replace(/\|/g, "").slice(0, 40);
-    if (Number.isFinite(data.createdAt)) state.createdAt = data.createdAt;
-    if (Array.isArray(data.entries)) {
-      state.entries = data.entries.map(sanitizeEntry).filter(Boolean).slice(-500);
+    if (raw) {
+      const data = JSON.parse(raw);
+      if (data && data.solo && typeof data.solo === "object") {
+        const cleaned = catalog.cleanName(data.solo.name || "", 40);
+        state.solo.name = cleaned.name || "";
+        state.solo.createdAt = Number.isFinite(data.solo.createdAt) ? data.solo.createdAt : Date.now();
+        state.solo.entries = Array.isArray(data.solo.entries)
+          ? data.solo.entries.map(sanitizeEntry).filter(Boolean).slice(-500)
+          : [];
+      }
+      if (data && data.memberships && typeof data.memberships === "object") {
+        state.memberships = data.memberships;
+      }
+      return;
     }
-    if (Array.isArray(data.colleagues)) {
-      state.colleagues = data.colleagues.map(sanitizeColleague).filter(Boolean).slice(0, 30);
-    }
+    const old = JSON.parse(localStorage.getItem(OLD_KEY) || "null");
+    if (!old || typeof old !== "object") return;
+    const cleaned = catalog.cleanName(old.name || "", 40);
+    state.solo = {
+      name: cleaned.name || "",
+      createdAt: Number.isFinite(old.createdAt) ? old.createdAt : Date.now(),
+      entries: Array.isArray(old.entries) ? old.entries.map(sanitizeEntry).filter(Boolean).slice(-500) : [],
+    };
+    persist();
   } catch {
-    // świeża karta
+    // świeży start
   }
 }
 
-function persist() {
-  const payload = {
-    version: 1,
-    name: state.name,
-    createdAt: state.createdAt,
-    entries: state.entries,
-    colleagues: state.colleagues,
-  };
+async function api(path, options = {}) {
+  const headers = {};
+  if (options.body) headers["Content-Type"] = "application/json";
+  if (options.token) headers.Authorization = `Bearer ${options.token}`;
+  let response;
   try {
-    localStorage.setItem(KEY, JSON.stringify(payload));
+    response = await fetch(path, {
+      method: options.method || "GET",
+      headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
   } catch {
-    status("Nie udało się zapisać karty w tej przeglądarce.");
+    throw new Error("Nie ma połączenia z backendem. Uruchom node server.js.");
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Coś nie zadziałało.");
+  return data;
+}
+
+function show(screen) {
+  state.screen = screen;
+  for (const id of SCREENS) document.getElementById(`screen-${id}`).hidden = id !== screen;
+  window.scrollTo(0, 0);
+  if (screen !== "card") document.title = "Żegnay";
+  if (screen === "teams" || (screen === "card" && state.mode === "team")) startPoll();
+  else stopPoll();
+}
+
+function startPoll() {
+  stopPoll();
+  pollTimer = window.setInterval(() => {
+    refreshTeams().then(() => {
+      if (state.screen === "teams") renderTeams();
+      if (state.screen === "card" && state.mode === "team") {
+        const team = state.teams.find((item) => item.id === state.teamId);
+        if (!team) return;
+        state.team = team;
+        renderScore();
+        renderHistory();
+        renderMates();
+      }
+    }).catch(() => {});
+  }, 8000);
+}
+
+function stopPoll() {
+  window.clearInterval(pollTimer);
+}
+
+function renderStart() {
+  const name = state.solo.name;
+  soloHint.textContent = name
+    ? `Karta ${name} jest w tej przeglądarce.`
+    : "Imię i wynik zostają w tej przeglądarce.";
+}
+
+function resetComposer() {
+  state.selected = null;
+  for (const bonus of catalog.BONUSES) state.bonuses[bonus.id] = false;
+  noteInput.value = "";
+  state.confirmReset = false;
+  window.clearTimeout(resetTimer);
+}
+
+function openSoloName() {
+  soloNameInput.value = state.solo.name || "";
+  soloError.textContent = "";
+  show("solo-name");
+  soloNameInput.focus();
+}
+
+function openCardSolo() {
+  state.mode = "solo";
+  state.team = null;
+  state.teamId = null;
+  state.memberId = null;
+  resetComposer();
+  show("card");
+  backCard.textContent = "Start";
+  renderCard();
+}
+
+async function openTeams() {
+  teamError.textContent = "";
+  teamStatus.textContent = "Ładuję zespoły…";
+  show("teams");
+  try {
+    await refreshTeams();
+    teamStatus.textContent = state.teams.length ? "" : "Jeszcze nie ma zespołów. Załóż pierwszy.";
+    renderTeams();
+  } catch (error) {
+    teamStatus.textContent = error.message;
+    teamList.replaceChildren();
   }
 }
 
-function pop() {
-  totalEl.classList.remove("pop");
-  void totalEl.offsetWidth;
-  totalEl.classList.add("pop");
-  stampEl.classList.remove("inked");
-  void stampEl.offsetWidth;
-  stampEl.classList.add("inked");
+async function refreshTeams() {
+  const data = await api("/api/teams");
+  state.teams = Array.isArray(data.teams) ? data.teams : [];
+}
+
+function renderTeams() {
+  teamList.replaceChildren();
+  teamStatus.textContent = state.teams.length ? "" : "Jeszcze nie ma zespołów. Załóż pierwszy.";
+  if (!state.teams.length) return;
+  for (const team of state.teams) {
+    const card = document.createElement("article");
+    card.className = "team";
+    const head = document.createElement("div");
+    head.className = "team-head";
+    const title = document.createElement("h2");
+    title.textContent = team.name;
+    const points = document.createElement("p");
+    points.className = "team-points";
+    points.textContent = `${fmt(team.points)} pkt`;
+    head.append(title, points);
+    card.append(head);
+    if (!team.members.length) {
+      const empty = document.createElement("p");
+      empty.className = "hint";
+      empty.textContent = "Jeszcze nikt nie liczy.";
+      card.append(empty);
+    } else {
+      for (const member of team.members) {
+        card.append(memberRow(member, false));
+      }
+    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn";
+    const known = state.memberships[team.id];
+    button.textContent = known ? `Licz jako ${known.name}` : "Licz w tym zespole";
+    button.addEventListener("click", () => openTeam(team.id));
+    card.append(button);
+    teamList.append(card);
+  }
+}
+
+function memberRow(member, markYou) {
+  const row = document.createElement("div");
+  row.className = "member-row";
+  if (markYou) row.classList.add("is-you");
+  const who = document.createElement("p");
+  const name = document.createElement("span");
+  name.className = "who";
+  name.textContent = member.name;
+  who.append(name);
+  if (markYou) {
+    const tag = document.createElement("span");
+    tag.className = "you-tag";
+    tag.textContent = "ty";
+    who.append(tag);
+  }
+  const points = document.createElement("p");
+  points.className = "member-points";
+  points.textContent = fmt(member.points);
+  row.append(who, points);
+  return row;
+}
+
+async function openTeam(teamId) {
+  const known = state.memberships[teamId];
+  if (!known) {
+    openJoin(teamId);
+    return;
+  }
+  try {
+    await refreshTeams();
+  } catch (error) {
+    teamStatus.textContent = error.message;
+    return;
+  }
+  const team = state.teams.find((item) => item.id === teamId);
+  if (!team || !team.members.some((member) => member.id === known.memberId)) {
+    delete state.memberships[teamId];
+    persist();
+    openJoin(teamId, "Nie ma już takiej karty w zespole. Dołącz jeszcze raz.");
+    return;
+  }
+  state.mode = "team";
+  state.teamId = teamId;
+  state.memberId = known.memberId;
+  state.team = team;
+  resetComposer();
+  show("card");
+  backCard.textContent = "Zespoły";
+  renderCard();
+}
+
+function openJoin(teamId, message) {
+  state.teamId = teamId;
+  const team = state.teams.find((item) => item.id === teamId);
+  joinTitle.textContent = team ? team.name : "Zespół";
+  joinNameInput.value = "";
+  joinError.textContent = message || "";
+  joinMembers.replaceChildren();
+  if (team) {
+    if (!team.members.length) {
+      const empty = document.createElement("p");
+      empty.className = "lead";
+      empty.textContent = "W tym zespole nikt jeszcze nie liczy.";
+      joinMembers.append(empty);
+    } else {
+      for (const member of team.members) joinMembers.append(memberRow(member, false));
+    }
+  }
+  show("join");
+  joinNameInput.focus();
+}
+
+function renderCard() {
+  renderScore();
+  renderSelection();
+  renderHistory();
+  renderMates();
+  renderClear();
+}
+
+function renderScore() {
+  const points = totalPoints();
+  const rank = rankState(points);
+  const entries = currentEntries();
+  helloEl.textContent = state.mode === "team"
+    ? `Żegnay, ${currentMember()?.name || ""}`
+    : `Żegnay, ${state.solo.name}`;
+  contextEl.textContent = state.mode === "team" && state.team
+    ? `Zespół ${state.team.name} · ${fmt(state.team.points)} pkt razem`
+    : "Twoja karta w tej przeglądarce";
+  document.getElementById("rename").hidden = state.mode !== "solo";
+  totalEl.textContent = fmt(points);
+  stampEl.textContent = rank.current.title;
+  blurbEl.textContent = rank.current.blurb;
+  const percent = Math.round(Math.max(0, Math.min(1, rank.progress)) * 100);
+  meter.setAttribute("aria-valuenow", String(percent));
+  meterBar.style.width = `${percent}%`;
+  meterText.textContent = rank.next
+    ? `Brakuje ${fmt(rank.next.min - points)} pkt do rangi „${rank.next.title}”.`
+    : "Wyżej tej karty już nie ma.";
+  const weekStart = startOfWeek(Date.now());
+  const week = entries.reduce((sum, entry) => (entry.at >= weekStart ? sum + entry.points : sum), 0);
+  weekStat.textContent = `${fmt(week)} pkt`;
+  countStat.textContent = `${fmt(entries.length)} ${plural(entries.length, "wpis", "wpisy", "wpisów")}`;
+  const record = entries.reduce((max, entry) => Math.max(max, entry.points), 0);
+  recordStat.textContent = entries.length ? `${fmt(record)} pkt` : "—";
+  if (!appEl.hidden) document.title = `${fmt(points)} pkt · Żegnay`;
+}
+
+function renderMates() {
+  if (state.mode !== "team" || !state.team) {
+    matesEl.hidden = true;
+    matesEl.replaceChildren();
+    return;
+  }
+  matesEl.hidden = false;
+  matesEl.replaceChildren();
+  const label = document.createElement("p");
+  label.className = "mates-label";
+  label.textContent = "W zespole";
+  matesEl.append(label);
+  for (const member of state.team.members) {
+    matesEl.append(memberRow(member, member.id === state.memberId));
+  }
 }
 
 function renderSelection() {
@@ -292,94 +473,46 @@ function renderSelection() {
     const on = button.dataset.action === state.selected;
     button.classList.toggle("is-selected", on);
     button.setAttribute("aria-checked", on ? "true" : "false");
-    const tabbable = state.selected ? on : index === 0;
-    button.tabIndex = tabbable ? 0 : -1;
+    button.tabIndex = (state.selected ? on : index === 0) ? 0 : -1;
   });
-
   for (const button of document.querySelectorAll("[data-bonus]")) {
     const on = Boolean(state.bonuses[button.dataset.bonus]);
     button.classList.toggle("is-on", on);
     button.setAttribute("aria-pressed", on ? "true" : "false");
   }
-
-  detailEl.replaceChildren();
-  const points = quoted();
-  if (!state.selected) {
-    detailEl.textContent = "Wybierz wyczyn z listy. Bonusy dokładają się do niego i można je łączyć.";
-    previewEl.textContent = "—";
-    commitBtn.disabled = true;
-    commitBtn.textContent = "Zalicz na kartę";
-    return;
-  }
-
-  const action = ACTIONS.find((item) => item.id === state.selected);
-  const text = document.createElement("p");
-  text.className = "detail-text";
-  text.textContent = `${action.points} pkt — ${action.text}`;
-  const math = document.createElement("p");
-  math.className = "detail-math";
-  const parts = [String(action.points)];
-  for (const bonus of BONUSES) {
-    if (state.bonuses[bonus.id]) parts.push(String(bonus.points));
-  }
-  math.textContent = parts.length > 1 ? `${parts.join(" + ")} = ${fmt(points)} pkt` : `${fmt(points)} pkt`;
-  detailEl.append(text, math);
-  previewEl.textContent = `${fmt(points)} pkt`;
-  commitBtn.disabled = false;
-  commitBtn.textContent = `Zalicz ${fmt(points)} pkt`;
-}
-
-function renderHero() {
-  const points = total();
-  const rank = rankState(points);
-  totalEl.textContent = fmt(points);
-  stampEl.textContent = rank.current.title;
-  blurbEl.textContent = rank.current.blurb;
-  const percent = Math.round(rank.progress * 100);
-  meter.setAttribute("aria-valuenow", String(percent));
-  meterBar.style.width = `${percent}%`;
-  meterText.textContent = rank.next
-    ? `Brakuje ${fmt(rank.next.min - points)} pkt do rangi „${rank.next.title}”.`
-    : "Wyżej tej karty już nie ma.";
-  meter.setAttribute("aria-valuetext", meterText.textContent);
-  weekStat.textContent = fmt(weekPoints());
-  const count = state.entries.length;
-  countStat.textContent = `${fmt(count)} ${plural(count, "wpis", "wpisy", "wpisów")}`;
-  recordStat.textContent = count ? `${fmt(record())} pkt` : "—";
-  cardMeta.textContent = `Karta nr ${cardNumber()} · od ${createdLabel()}`;
-  if (!sheet.hidden) document.title = `${fmt(points)} pkt · Podpierdalnik`;
+  const picked = quoted();
+  previewEl.textContent = picked ? `${fmt(picked.points)} pkt` : "—";
+  commitBtn.disabled = !picked || state.saving;
+  commitBtn.textContent = picked ? `Zalicz ${fmt(picked.points)}` : "Zalicz";
 }
 
 function renderHistory() {
   historyEl.replaceChildren();
-  emptyHistory.hidden = state.entries.length > 0;
-  const list = [...state.entries].reverse();
+  const entries = [...currentEntries()].reverse();
+  emptyHistory.hidden = entries.length > 0;
   let lastDay = "";
-  for (const entry of list) {
-    const key = dayKey(entry.at);
-    if (key !== lastDay) {
-      lastDay = key;
+  for (const entry of entries) {
+    const label = dayLabel(entry.at);
+    if (label !== lastDay) {
+      lastDay = label;
       const heading = document.createElement("p");
-      heading.className = "log-day";
-      heading.textContent = dayLabel(entry.at);
+      heading.className = "kicker";
+      heading.textContent = label;
       historyEl.append(heading);
     }
-    const action = ACTIONS.find((item) => item.id === entry.actionId);
+    const action = catalog.ACTIONS.find((item) => item.id === entry.actionId);
     if (!action) continue;
     const item = document.createElement("article");
     item.className = "log-item";
     const main = document.createElement("div");
     const title = document.createElement("p");
     title.className = "log-title";
-    title.textContent = action.title;
+    title.textContent = `${action.points} PKT - ${action.text}`;
     const meta = document.createElement("p");
     meta.className = "log-meta";
     const bits = [clock(entry.at)];
     if (entry.bonuses.length) {
-      bits.push(entry.bonuses.map((id) => {
-        const bonus = BONUSES.find((item) => item.id === id);
-        return bonus ? `${bonus.title} +${bonus.points}` : "";
-      }).filter(Boolean).join(", "));
+      bits.push(entry.bonuses.map((id) => catalog.BONUSES.find((bonus) => bonus.id === id)?.text || "").filter(Boolean).join(" "));
     }
     if (entry.note) bits.push(entry.note);
     meta.textContent = bits.join(" · ");
@@ -400,243 +533,267 @@ function renderHistory() {
   }
 }
 
-function renderBoard() {
-  const rows = [
-    {
-      name: displayName(),
-      points: total(),
-      entries: state.entries.length,
-      self: true,
-    },
-    ...state.colleagues.map((colleague) => ({ ...colleague, self: false })),
-  ];
-  rows.sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, "pl"));
-  let place = 1;
-  for (let i = 0; i < rows.length; i += 1) {
-    if (i > 0 && rows[i].points < rows[i - 1].points) place = i + 1;
-    rows[i].place = place;
-  }
-
-  boardEl.replaceChildren();
-  for (const row of rows) {
-    const person = document.createElement("div");
-    person.className = "person";
-    if (row.self) person.classList.add("is-self");
-    if (row.place === 1 && rows.length > 1) person.classList.add("is-lead");
-
-    const placeEl = document.createElement("span");
-    placeEl.className = "place";
-    placeEl.textContent = String(row.place);
-
-    const body = document.createElement("div");
-    const who = document.createElement("span");
-    who.className = "who";
-    who.textContent = row.name;
-    body.append(who);
-    if (row.self) {
-      const badge = document.createElement("span");
-      badge.className = "you";
-      badge.textContent = "ty";
-      body.append(badge);
-    }
-    const meta = document.createElement("span");
-    meta.className = "person-meta";
-    const entryWord = plural(row.entries, "wpis", "wpisy", "wpisów");
-    meta.textContent = row.self
-      ? `${fmt(row.entries)} ${entryWord}`
-      : `${fmt(row.entries)} ${entryWord} · kod z ${dayLabel(row.at).toLocaleLowerCase("pl")}, ${clock(row.at)}`;
-    body.append(meta);
-    if (!row.self) {
-      const drop = document.createElement("button");
-      drop.type = "button";
-      drop.className = "textbtn";
-      drop.dataset.drop = row.name;
-      drop.textContent = "usuń";
-      body.append(document.createTextNode(" "));
-      body.append(drop);
-    }
-
-    const points = document.createElement("span");
-    points.className = "person-points";
-    points.textContent = fmt(row.points);
-
-    person.append(placeEl, body, points);
-    boardEl.append(person);
-  }
-
-  soloEl.hidden = state.colleagues.length > 0;
-  soloEl.textContent = "Biuro to na razie jednoosobowa działalność.";
-}
-
-function renderShare() {
-  const count = state.entries.length;
-  sharePreview.textContent = `${displayName()} ma ${fmt(total())} pkt w Podpierdalniku (${fmt(count)} ${plural(count, "wpis", "wpisy", "wpisów")}). Kod: ${makeCode()}`;
-}
-
 function renderClear() {
-  clearBtn.disabled = state.entries.length === 0;
+  clearBtn.disabled = currentEntries().length === 0 || state.saving;
   clearBtn.textContent = state.confirmReset ? "Na pewno wyczyścić?" : "Wyczyść kartę";
 }
 
-function render() {
-  renderHero();
-  renderSelection();
-  renderHistory();
-  renderBoard();
-  renderShare();
-  renderClear();
-}
-
-function commit() {
-  if (!state.selected) {
-    status("Najpierw wybierz wyczyn.");
-    return;
-  }
-  if (state.entries.length >= 500) {
-    status("Karta ma już 500 wpisów. Usuń coś albo wyczyść.");
-    return;
-  }
-  const before = total();
-  const bonuses = BONUSES.filter((bonus) => state.bonuses[bonus.id]).map((bonus) => bonus.id);
-  const points = quoted();
-  state.entries.push({
-    id: uid(),
-    actionId: state.selected,
-    bonuses,
-    points,
-    note: noteInput.value.replace(/\s+/g, " ").trim().slice(0, 80),
-    at: Date.now(),
-  });
-  noteInput.value = "";
-  for (const bonus of BONUSES) state.bonuses[bonus.id] = false;
-  state.confirmReset = false;
-  persist();
-  render();
-  pop();
-  const top = RANKS[RANKS.length - 1].min;
-  if (before < top && total() >= top) {
-    status("Legenda korytarza. Krzesła wokół ciebie właśnie ucichły.");
-  } else {
-    status(`Dopisane: ${fmt(points)} pkt.`);
-  }
-}
-
-function addColleague(raw) {
-  const parsed = parseCode(raw);
-  if (!parsed) {
-    status("Nie widzę kodu. Szukam fragmentu PD1|Imię|120|4.");
-    colleagueCode.focus();
-    return;
-  }
-  if (sameName(parsed.name, displayName())) {
-    status("To twoje imię. Wklej kod kogoś z biura.");
-    colleagueCode.focus();
-    return;
-  }
-  const existing = state.colleagues.find((colleague) => sameName(colleague.name, parsed.name));
-  if (existing) {
-    existing.name = parsed.name;
-    existing.points = parsed.points;
-    existing.entries = parsed.entries;
-    existing.at = Date.now();
-    status(`Zaktualizowane: ${parsed.name}, ${fmt(parsed.points)} pkt.`);
-  } else {
-    if (state.colleagues.length >= 30) {
-      status("Tablica mieści 30 osób. Usuń kogoś.");
-      return;
-    }
-    state.colleagues.push({ ...parsed, at: Date.now() });
-    status(`Na tablicy: ${parsed.name}, ${fmt(parsed.points)} pkt.`);
-  }
-  colleagueCode.value = "";
-  persist();
-  render();
-}
-
-function selectShare() {
-  const range = document.createRange();
-  range.selectNodeContents(sharePreview);
-  const selection = window.getSelection();
-  selection.removeAllRanges();
-  selection.addRange(range);
-}
-
-function showNotes() {
-  sheet.hidden = true;
-  cover.hidden = false;
-  document.title = "Notatki ze spotkania";
-  resumeBtn.focus();
-}
-
-function showCard() {
-  cover.hidden = true;
-  sheet.hidden = false;
-  renderHero();
-  panicBtn.focus();
-}
-
 function buildActions() {
-  for (const action of ACTIONS) {
+  for (const action of catalog.ACTIONS) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "action";
     button.dataset.action = action.id;
     button.setAttribute("role", "radio");
     button.setAttribute("aria-checked", "false");
-    button.setAttribute("aria-label", `${action.points} pkt. ${action.title}`);
     const pts = document.createElement("span");
     pts.className = "action-pts";
-    pts.textContent = String(action.points);
-    const title = document.createElement("span");
-    title.textContent = action.title;
-    button.append(pts, title);
+    pts.textContent = `${action.points} PKT`;
+    const text = document.createElement("span");
+    text.className = "action-text";
+    text.textContent = action.text;
+    button.append(pts, text);
     actionsEl.append(button);
+  }
+  for (const button of document.querySelectorAll("[data-bonus]")) {
+    const bonus = catalog.BONUSES.find((item) => item.id === button.dataset.bonus);
+    if (bonus) button.textContent = bonus.text;
   }
 }
 
-function buildRules() {
-  const list = document.createElement("ul");
-  list.className = "rule-list";
-  for (const action of ACTIONS) {
-    const item = document.createElement("li");
-    const strong = document.createElement("strong");
-    strong.textContent = `${action.points} pkt. `;
-    item.append(strong, document.createTextNode(action.text));
-    list.append(item);
+async function commit() {
+  const picked = quoted();
+  if (!picked) {
+    status("Najpierw wybierz wyczyn.");
+    return;
   }
-  const bonusTitle = document.createElement("p");
-  bonusTitle.className = "kicker";
-  bonusTitle.textContent = "Bonusy";
-  const bonuses = document.createElement("ul");
-  bonuses.className = "rule-list";
-  for (const bonus of BONUSES) {
-    const item = document.createElement("li");
-    const strong = document.createElement("strong");
-    strong.textContent = `${bonus.stars} +${bonus.points} pkt. `;
-    item.append(strong, document.createTextNode(bonus.text));
-    bonuses.append(item);
+  const note = noteInput.value.replace(/\s+/g, " ").trim().slice(0, 80);
+  if (state.mode === "solo") {
+    if (state.solo.entries.length >= 500) {
+      status("Na tej karcie jest już 500 wpisów.");
+      return;
+    }
+    state.solo.entries.push({
+      id: uid(),
+      actionId: picked.actionId,
+      bonuses: picked.bonuses,
+      points: picked.points,
+      note,
+      at: Date.now(),
+    });
+    for (const bonus of catalog.BONUSES) state.bonuses[bonus.id] = false;
+    noteInput.value = "";
+    state.confirmReset = false;
+    persist();
+    renderCard();
+    status(`Dopisane: ${fmt(picked.points)} pkt.`);
+    return;
   }
-  rulesEl.append(list, bonusTitle, bonuses);
+  const known = state.memberships[state.teamId];
+  state.saving = true;
+  renderSelection();
+  try {
+    const data = await api(`/api/teams/${state.teamId}/members/${known.memberId}/entries`, {
+      method: "POST",
+      token: known.token,
+      body: { actionId: picked.actionId, bonuses: picked.bonuses, note },
+    });
+    state.team = data.team;
+    const index = state.teams.findIndex((item) => item.id === data.team.id);
+    if (index >= 0) state.teams[index] = data.team;
+    for (const bonus of catalog.BONUSES) state.bonuses[bonus.id] = false;
+    noteInput.value = "";
+    state.confirmReset = false;
+    status(`Dopisane: ${fmt(data.points)} pkt.`);
+  } catch (error) {
+    status(error.message);
+  } finally {
+    state.saving = false;
+    renderCard();
+  }
+}
+
+async function removeEntry(entryId) {
+  if (state.mode === "solo") {
+    state.solo.entries = state.solo.entries.filter((entry) => entry.id !== entryId);
+    state.confirmReset = false;
+    persist();
+    renderCard();
+    status("Wpis usunięty.");
+    return;
+  }
+  const known = state.memberships[state.teamId];
+  try {
+    const data = await api(`/api/teams/${state.teamId}/members/${known.memberId}/entries/${entryId}`, {
+      method: "DELETE",
+      token: known.token,
+    });
+    state.team = data.team;
+    renderCard();
+    status("Wpis usunięty.");
+  } catch (error) {
+    status(error.message);
+  }
+}
+
+async function clearCard() {
+  if (!currentEntries().length) return;
+  if (!state.confirmReset) {
+    state.confirmReset = true;
+    renderClear();
+    window.clearTimeout(resetTimer);
+    resetTimer = window.setTimeout(() => {
+      state.confirmReset = false;
+      renderClear();
+    }, 4000);
+    return;
+  }
+  window.clearTimeout(resetTimer);
+  state.confirmReset = false;
+  if (state.mode === "solo") {
+    state.solo.entries = [];
+    persist();
+    renderCard();
+    status("Karta wyczyszczona.");
+    return;
+  }
+  const known = state.memberships[state.teamId];
+  try {
+    const data = await api(`/api/teams/${state.teamId}/members/${known.memberId}/entries`, {
+      method: "DELETE",
+      token: known.token,
+    });
+    state.team = data.team;
+    renderCard();
+    status("Twoja karta w zespole jest pusta.");
+  } catch (error) {
+    status(error.message);
+  }
+}
+
+function showNotes() {
+  appEl.hidden = true;
+  cover.hidden = false;
+  document.title = "Notatki ze spotkania";
+  resumeBtn.focus();
+}
+
+function showApp() {
+  cover.hidden = true;
+  appEl.hidden = false;
+  renderScore();
+  panicBtn.focus();
 }
 
 function bind() {
-  nameInput.addEventListener("input", () => {
-    const next = nameInput.value.replace(/\|/g, "").slice(0, 40);
-    if (next !== nameInput.value) nameInput.value = next;
-    state.name = next;
-    persist();
-    renderHero();
-    renderBoard();
-    renderShare();
+  document.getElementById("go-solo").addEventListener("click", () => {
+    if (state.solo.name) openCardSolo();
+    else openSoloName();
   });
-
+  document.getElementById("go-team").addEventListener("click", () => {
+    openTeams();
+  });
+  document.getElementById("back-solo-name").addEventListener("click", () => {
+    renderStart();
+    show("start");
+  });
+  soloForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const cleaned = catalog.cleanName(soloNameInput.value, 40);
+    if (cleaned.error) {
+      soloError.textContent = cleaned.error;
+      return;
+    }
+    state.solo.name = cleaned.name;
+    if (!state.solo.createdAt) state.solo.createdAt = Date.now();
+    persist();
+    openCardSolo();
+  });
+  document.getElementById("back-teams").addEventListener("click", () => {
+    renderStart();
+    show("start");
+  });
+  teamForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    teamError.textContent = "";
+    const cleaned = catalog.cleanName(teamNameInput.value, 40);
+    if (cleaned.error) {
+      teamError.textContent = cleaned.error;
+      return;
+    }
+    if (state.teams.some((team) => catalog.sameName(team.name, cleaned.name))) {
+      teamError.textContent = "Taki zespół już jest.";
+      return;
+    }
+    teamCreate.disabled = true;
+    try {
+      const data = await api("/api/teams", { method: "POST", body: { name: cleaned.name } });
+      teamNameInput.value = "";
+      await refreshTeams();
+      teamStatus.textContent = "";
+      renderTeams();
+      openJoin(data.team.id);
+    } catch (error) {
+      teamError.textContent = error.message;
+    } finally {
+      teamCreate.disabled = false;
+    }
+  });
+  document.getElementById("back-join").addEventListener("click", () => {
+    openTeams();
+  });
+  joinForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    joinError.textContent = "";
+    const cleaned = catalog.cleanName(joinNameInput.value, 40);
+    if (cleaned.error) {
+      joinError.textContent = cleaned.error;
+      return;
+    }
+    const team = state.teams.find((item) => item.id === state.teamId);
+    if (team && team.members.some((member) => catalog.sameName(member.name, cleaned.name))) {
+      joinError.textContent = "Takie imię już jest w tym zespole.";
+      return;
+    }
+    try {
+      const data = await api(`/api/teams/${state.teamId}/members`, {
+        method: "POST",
+        body: { name: cleaned.name },
+      });
+      state.memberships[state.teamId] = {
+        memberId: data.memberId,
+        token: data.token,
+        name: cleaned.name,
+      };
+      persist();
+      state.team = data.team;
+      const index = state.teams.findIndex((item) => item.id === data.team.id);
+      if (index >= 0) state.teams[index] = data.team;
+      else state.teams.push(data.team);
+      state.mode = "team";
+      state.memberId = data.memberId;
+      resetComposer();
+      show("card");
+      backCard.textContent = "Zespoły";
+      renderCard();
+    } catch (error) {
+      joinError.textContent = error.message;
+    }
+  });
+  document.getElementById("rename").addEventListener("click", openSoloName);
+  backCard.addEventListener("click", () => {
+    if (state.mode === "team") openTeams();
+    else {
+      renderStart();
+      show("start");
+    }
+  });
   actionsEl.addEventListener("click", (event) => {
     const button = event.target.closest("[data-action]");
     if (!button) return;
     state.selected = button.dataset.action;
     renderSelection();
   });
-
   actionsEl.addEventListener("keydown", (event) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     const buttons = [...actionsEl.querySelectorAll("[data-action]")];
@@ -649,97 +806,36 @@ function bind() {
     next.focus();
     event.preventDefault();
   });
-
   document.querySelector(".bonuses").addEventListener("click", (event) => {
     const button = event.target.closest("[data-bonus]");
     if (!button) return;
-    const id = button.dataset.bonus;
-    state.bonuses[id] = !state.bonuses[id];
+    state.bonuses[button.dataset.bonus] = !state.bonuses[button.dataset.bonus];
     renderSelection();
   });
-
   logForm.addEventListener("submit", (event) => {
     event.preventDefault();
     commit();
   });
-
   historyEl.addEventListener("click", (event) => {
     const button = event.target.closest("[data-remove]");
     if (!button) return;
-    state.entries = state.entries.filter((entry) => entry.id !== button.dataset.remove);
-    state.confirmReset = false;
-    window.clearTimeout(resetTimer);
-    persist();
-    render();
-    pop();
-    status("Wpis usunięty.");
+    removeEntry(button.dataset.remove);
   });
-
-  clearBtn.addEventListener("click", () => {
-    if (!state.entries.length) return;
-    if (!state.confirmReset) {
-      state.confirmReset = true;
-      clearBtn.textContent = "Na pewno wyczyścić?";
-      window.clearTimeout(resetTimer);
-      resetTimer = window.setTimeout(() => {
-        state.confirmReset = false;
-        clearBtn.textContent = "Wyczyść kartę";
-      }, 4000);
-      return;
-    }
-    window.clearTimeout(resetTimer);
-    state.confirmReset = false;
-    state.entries = [];
-    persist();
-    render();
-    pop();
-    status("Karta wyczyszczona. Osoby na tablicy zostały.");
-  });
-
-  copyBtn.addEventListener("click", async () => {
-    const text = sharePreview.textContent;
-    try {
-      await navigator.clipboard.writeText(text);
-      status("Skopiowane. Można wkleić na Slacka albo w komunikatorze.");
-    } catch {
-      selectShare();
-      status("Nie udało się skopiować automatycznie. Wiadomość jest zaznaczona.");
-    }
-  });
-
-  officeForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    addColleague(colleagueCode.value);
-  });
-
-  boardEl.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-drop]");
-    if (!button) return;
-    state.colleagues = state.colleagues.filter((colleague) => colleague.name !== button.dataset.drop);
-    persist();
-    render();
-  });
-
+  clearBtn.addEventListener("click", clearCard);
   panicBtn.addEventListener("click", showNotes);
-  resumeBtn.addEventListener("click", showCard);
+  resumeBtn.addEventListener("click", showApp);
   window.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && sheet.hidden) showCard();
+    if (event.key === "Escape" && appEl.hidden) showApp();
   });
 }
 
 load();
 buildActions();
-buildRules();
 bind();
-nameInput.value = state.name;
 coverDate.textContent = new Date().toLocaleDateString("pl-PL", {
   day: "numeric",
   month: "long",
   year: "numeric",
 });
-render();
-try {
-  if (!localStorage.getItem(KEY)) persist();
-} catch {
-  // przeglądarka bez pamięci — karta działa do odświeżenia
-}
+renderStart();
+show("start");
