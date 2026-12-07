@@ -1,7 +1,7 @@
 {
   "name": "zegnay",
   "private": true,
-  "description": "Żegnay — karta punktów. Indywidualnie w przeglądarce albo zespołem przez mały backend.",
+  "description": "Żegnay — karta punktów. Indywidualnie w przeglądarce, zespołem w Supabase.",
   "scripts": {
     "start": "node server.js"
   },

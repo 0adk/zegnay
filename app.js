@@ -204,21 +204,79 @@ function load() {
 }
 
 async function api(path, options = {}) {
-  const headers = {};
-  if (options.body) headers["Content-Type"] = "application/json";
-  if (options.token) headers.Authorization = `Bearer ${options.token}`;
+  const config = window.ZEGNAY_CONFIG || {};
+  const url = String(config.url || "").replace(/\/$/, "");
+  const anonKey = String(config.anonKey || "");
+  if (!url || !anonKey) {
+    throw new Error("Wpisz adres i klucz anon Supabase w config.js.");
+  }
+  const method = options.method || "GET";
+  const body = options.body || {};
+  let fn = "";
+  let args = {};
+  if (method === "GET" && path === "/api/teams") {
+    fn = "list_teams";
+  } else if (method === "POST" && path === "/api/teams") {
+    fn = "create_team";
+    args = { p_name: body.name };
+  } else {
+    const join = path.match(/^\/api\/teams\/([^/]+)\/members$/);
+    const entries = path.match(/^\/api\/teams\/([^/]+)\/members\/([^/]+)\/entries$/);
+    const entry = path.match(/^\/api\/teams\/([^/]+)\/members\/([^/]+)\/entries\/([^/]+)$/);
+    if (method === "POST" && join) {
+      fn = "join_team";
+      args = { p_team_id: join[1], p_name: body.name };
+    } else if (method === "POST" && entries) {
+      fn = "add_entry";
+      args = {
+        p_team_id: entries[1],
+        p_member_id: entries[2],
+        p_token: options.token || "",
+        p_action_id: body.actionId,
+        p_bonuses: body.bonuses || [],
+        p_note: body.note || "",
+      };
+    } else if (method === "DELETE" && entries) {
+      fn = "clear_entries";
+      args = {
+        p_team_id: entries[1],
+        p_member_id: entries[2],
+        p_token: options.token || "",
+      };
+    } else if (method === "DELETE" && entry) {
+      fn = "remove_entry";
+      args = {
+        p_team_id: entry[1],
+        p_member_id: entry[2],
+        p_token: options.token || "",
+        p_entry_id: entry[3],
+      };
+    }
+  }
+  if (!fn) throw new Error("Nie ma takiej ścieżki.");
   let response;
   try {
-    response = await fetch(path, {
-      method: options.method || "GET",
-      headers,
-      body: options.body ? JSON.stringify(options.body) : undefined,
+    response = await fetch(`${url}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: anonKey,
+        ...(anonKey.startsWith("eyJ") ? { Authorization: `Bearer ${anonKey}` } : {}),
+      },
+      body: JSON.stringify(args),
     });
   } catch {
-    throw new Error("Nie ma połączenia z backendem. Uruchom node server.js.");
+    throw new Error("Nie ma połączenia z Supabase.");
   }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "Coś nie zadziałało.");
+  if (!response.ok) {
+    const message = data.message || data.error || "Coś nie zadziałało.";
+    if (/could not find the function/i.test(message)) {
+      throw new Error("W Supabase nie ma jeszcze funkcji Żegnay. Wklej supabase/schema.sql w SQL Editor.");
+    }
+    throw new Error(message);
+  }
+  if (fn === "list_teams") return { teams: Array.isArray(data) ? data : [] };
   return data;
 }
 
